@@ -1,5 +1,6 @@
 node_modules/
 dist/
+HBC-Guide/
 HBC參考/
 .DS_Store
 *.log

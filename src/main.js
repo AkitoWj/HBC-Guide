@@ -8,6 +8,7 @@ import { createLightShafts } from './rendering/lightShafts.js';
 import { loadOfficialHbcChurch } from './world/churchLoader.js';
 import { createSeasonSystem } from './systems/seasonSystem.js';
 import { CURATED_ROOMS, createNavigationSystem } from './systems/navigationSystem.js';
+import { createAudioSystem } from './systems/audioSystem.js';
 import { createHud } from './ui/hud.js';
 
 const canvas = document.querySelector('#webgl-canvas');
@@ -62,6 +63,9 @@ async function init() {
   );
 
   let hud = null;
+  const bgm = createAudioSystem((playing) => {
+    if (hud) hud.setBgmPlayingUI(playing);
+  });
   const nav = createNavigationSystem(
     camera,
     canvas,
@@ -91,7 +95,8 @@ async function init() {
       hud.setActiveMode('tour');
     },
     onToggleNight: () => seasonSys.toggleNight(),
-    onJoystickMove: (x, y) => nav.setJoystick(x, y)
+    onJoystickMove: (x, y) => nav.setJoystick(x, y),
+    onToggleBgm: () => bgm.toggle()
   });
 
   // Start each visit on a randomly chosen season & atmospheric time (morning / afternoon / dusk / night)
@@ -129,6 +134,7 @@ async function init() {
       return res;
     },
     setHudHidden: (hidden) => hud.setHudHidden(hidden),
+    toggleBgm: () => bgm.toggle(),
     openAbout: () => hud.openAboutCard(),
     closeAbout: () => hud.closeAboutCard(),
     isAboutOpen: () => hud.isAboutOpen(),
@@ -138,6 +144,7 @@ async function init() {
       cutaway: church.isCutaway(),
       aboutOpen: hud.isAboutOpen(),
       hudHidden: hud.isHudHidden(),
+      bgmPlaying: bgm.isPlaying(),
       isNight: seasonSys.isNightHour(),
       pose: nav.getPlayerPose(),
       season: seasonSys.getCurrentSeason().id,
@@ -182,6 +189,7 @@ async function init() {
       firstFrame = false;
       loaderEl.classList.add('hidden');
       setTimeout(() => loaderEl.remove(), 500);
+      bgm.tryAutoStart();
     }
   }
 

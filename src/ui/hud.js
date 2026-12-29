@@ -10,7 +10,8 @@ export function createHud({
   onToggleCutaway,
   onReplayTour,
   onToggleNight,
-  onJoystickMove
+  onJoystickMove,
+  onToggleBgm
 }) {
   let activeSeasonId = 'spring';
   let activeRoomId = 'gate';
@@ -20,7 +21,10 @@ export function createHud({
   let hudHidden = false;
 
   root.innerHTML = `
-    <button class="wc-card hud-toggle-btn" id="hud-toggle-ui-btn" aria-label="切換選單顯示">隱藏選單</button>
+    <div class="hud-top-actions">
+      <button class="wc-card hud-top-pill bgm-btn" id="hud-bgm-btn" aria-label="切換背景音樂">♪ 音樂</button>
+      <button class="wc-card hud-top-pill" id="hud-toggle-ui-btn" aria-label="切換選單顯示">隱藏選單</button>
+    </div>
 
     <div class="wc-card hud-brand">
       <div class="brand-title">新竹浸信會 <span class="en">HBC</span></div>
@@ -171,6 +175,7 @@ export function createHud({
   const navBar = root.querySelector('#hud-nav-bar');
   const cutawayBtn = root.querySelector('#hud-cutaway-btn');
   const toggleUiBtn = root.querySelector('#hud-toggle-ui-btn');
+  const bgmBtn = root.querySelector('#hud-bgm-btn');
   const nightBtn = root.querySelector('#hud-night-btn');
   const joystickEl = root.querySelector('#hud-joystick');
   const joystickKnob = root.querySelector('#hud-joystick-knob');
@@ -215,6 +220,20 @@ export function createHud({
       closeAboutCard();
     } else if (e.code === 'KeyH' && !aboutOpen && e.target.tagName !== 'INPUT') {
       setHudHidden(!hudHidden);
+    } else if (e.code === 'KeyM' && e.target.tagName !== 'INPUT') {
+      if (onToggleBgm) onToggleBgm();
+    }
+  });
+
+  function setBgmPlayingUI(playing) {
+    bgmBtn.classList.toggle('playing', Boolean(playing));
+    bgmBtn.textContent = playing ? '♪ 音樂開' : '🔇 音樂關';
+  }
+  bgmBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (onToggleBgm) {
+      const playing = onToggleBgm();
+      setBgmPlayingUI(playing);
     }
   });
 
@@ -480,6 +499,7 @@ export function createHud({
     setCutawayUI,
     syncAtmosphereUI: updateSeasonUI,
     setHudHidden,
+    setBgmPlayingUI,
     isHudHidden: () => hudHidden,
     openAboutCard,
     closeAboutCard,

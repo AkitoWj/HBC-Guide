@@ -108,12 +108,20 @@ body {
   color: var(--ink-soft);
 }
 
-/* Top Right: Hideable Menu Toggle & Seasons/Sunlight Controls */
-.hud-toggle-btn {
+/* Top Right: Floating Music & Hideable Menu Toggle Pills */
+.hud-top-actions {
   position: absolute;
   top: 14px;
   right: 16px;
   z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+}
+
+.hud-top-pill {
+  pointer-events: auto;
   padding: 6px 13px;
   font-family: inherit;
   font-size: 12px;
@@ -121,12 +129,19 @@ body {
   color: var(--ink);
   cursor: pointer;
   border-radius: 99px;
+  white-space: nowrap;
   transition: all 0.2s ease;
 }
 
-.hud-toggle-btn:hover {
+.hud-top-pill:hover {
   background: #fffdf8;
   transform: translateY(-1px);
+}
+
+.bgm-btn.playing {
+  color: #8c4d3e;
+  border-color: rgba(168, 92, 72, 0.36);
+  background: rgba(255, 251, 242, 0.92);
 }
 
 .hud-brand,
@@ -757,16 +772,19 @@ body {
   .hud-minimap {
     display: none;
   }
-  .hud-toggle-btn {
+  .hud-top-actions {
     top: 12px;
     right: 12px;
-    padding: 6px 11px;
+    gap: 5px;
+  }
+  .hud-top-pill {
+    padding: 6px 10px;
     font-size: 11.5px;
   }
   .hud-brand {
     top: 12px;
     left: 12px;
-    max-width: calc(100vw - 130px);
+    max-width: calc(100vw - 188px);
     padding: 8px 11px;
   }
   .brand-title {
