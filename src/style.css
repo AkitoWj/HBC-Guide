@@ -26,8 +26,28 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-#webgl-canvas {
+#app-stage {
   position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #f5efe2;
+}
+
+#app-stage.simulated-landscape {
+  position: fixed;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 100dvh;
+  height: 100vw;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+}
+
+#webgl-canvas {
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -41,7 +61,7 @@ body {
 }
 
 #hud-root {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 10;
@@ -57,55 +77,48 @@ body {
   box-shadow: var(--shadow);
 }
 
-/* Top Left: Brand & Room Info */
+/* Top Left: Slim Single-line Brand & Room Pill */
 .hud-brand {
   position: absolute;
-  top: 16px;
+  top: 14px;
   left: 16px;
-  padding: 12px 16px;
-  max-width: 280px;
+  padding: 6px 13px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  max-width: calc(100% - 260px);
+  overflow: hidden;
 }
 
 .brand-title {
   font-family: 'Noto Serif TC', Georgia, serif;
-  font-size: 19px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.brand-title span.en {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-soft);
-  letter-spacing: 0.08em;
-}
-
-.room-badge {
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.room-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
   flex-shrink: 0;
 }
 
-.room-desc {
-  margin-top: 6px;
-  font-size: 11.5px;
-  line-height: 1.5;
+.brand-sep {
+  color: rgba(94, 80, 65, 0.42);
+  font-size: 12px;
+}
+
+.room-name {
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
 }
 
 /* Top Right: Floating Music & Hideable Menu Toggle Pills */
@@ -144,27 +157,118 @@ body {
   background: rgba(255, 251, 242, 0.92);
 }
 
+.atmos-trigger-btn.active {
+  color: #7c3f31;
+  border-color: rgba(168, 92, 72, 0.38);
+  background: #fffdf8;
+}
+
+.exit-tour-btn {
+  display: none;
+  color: #7c3f31;
+  border-color: rgba(168, 92, 72, 0.4);
+  background: rgba(255, 251, 242, 0.94);
+}
+
+.orient-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.orient-btn.active {
+  color: #7c3f31;
+  border-color: rgba(168, 92, 72, 0.38);
+  background: rgba(255, 251, 242, 0.94);
+}
+
+#app-stage.simulated-landscape .orient-btn {
+  display: inline-flex;
+}
+
+.quality-toggle-btn {
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 252, 246, 0.78);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11.8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quality-toggle-btn:hover {
+  background: #fffdf8;
+}
+
+.quality-toggle-btn.lite {
+  background: rgba(232, 244, 232, 0.86);
+  border-color: rgba(88, 138, 86, 0.38);
+  color: #2f5b2e;
+}
+
+.slider-group.disabled {
+  opacity: 0.56;
+}
+
+.slider-group.disabled .wc-slider {
+  cursor: not-allowed;
+}
+
 .hud-brand,
+.hud-top-actions,
 .hud-atmosphere,
-.hud-minimap,
+.hud-minimap-wrap,
 .hud-bottom {
   transition: opacity 0.26s ease, transform 0.26s ease;
 }
 
+/* Hide surrounding chrome while Welcome Card is open so the aerial overview shines */
+#hud-root.welcome-active .hud-brand,
+#hud-root.welcome-active .hud-top-actions,
+#hud-root.welcome-active .hud-top-pill,
+#hud-root.welcome-active .hud-atmosphere,
+#hud-root.welcome-active .hud-minimap-wrap,
+#hud-root.welcome-active .hud-minimap-toggle,
+#hud-root.welcome-active .hud-bottom,
+#hud-root.welcome-active .hud-bottom .wc-card,
+#hud-root.welcome-active .hud-joystick {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Immersive Auto-Tour Mode: only room pill, exit-tour button & music button stay visible */
+#hud-root.tour-immersive .hud-atmosphere,
+#hud-root.tour-immersive .hud-minimap-wrap,
+#hud-root.tour-immersive .hud-bottom,
+#hud-root.tour-immersive .hud-joystick,
+#hud-root.tour-immersive .atmos-trigger-btn,
+#hud-root.tour-immersive .orient-btn,
+#hud-root.tour-immersive .hide-ui-btn {
+  opacity: 0;
+  pointer-events: none;
+  display: none;
+}
+
+#hud-root.tour-immersive .exit-tour-btn {
+  display: inline-flex;
+  align-items: center;
+}
+
 #hud-root.hud-hidden .hud-brand,
 #hud-root.hud-hidden .hud-atmosphere,
-#hud-root.hud-hidden .hud-minimap,
-#hud-root.hud-hidden .hud-bottom {
+#hud-root.hud-hidden .hud-minimap-wrap,
+#hud-root.hud-hidden .hud-bottom,
+#hud-root.hud-hidden .atmos-trigger-btn {
   opacity: 0;
   pointer-events: none;
 }
 
 #hud-root.hud-hidden .hud-brand {
-  transform: translateY(-12px);
-}
-
-#hud-root.hud-hidden .hud-atmosphere {
-  transform: translateX(14px);
+  transform: translateY(-10px);
 }
 
 #hud-root.hud-hidden .hud-bottom {
@@ -173,10 +277,21 @@ body {
 
 .hud-atmosphere {
   position: absolute;
-  top: 56px;
+  top: 52px;
   right: 16px;
+  z-index: 31;
   padding: 12px 14px;
   width: 238px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px) scale(0.98);
+  transform-origin: top right;
+}
+
+.hud-atmosphere.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
 }
 
 .night-toggle-btn {
@@ -295,25 +410,28 @@ body {
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
 }
 
-/* Bottom Center: Mode & Quick Room Jump Bar */
+/* Bottom Center: Single Slim Bar + Upward Places Popover */
 .hud-bottom {
   position: absolute;
-  bottom: 16px;
+  bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 26;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
-  max-width: calc(100vw - 240px);
+  gap: 8px;
+  max-width: calc(100% - 32px);
 }
 
 .nav-bar {
-  padding: 6px 8px;
+  padding: 5px 7px;
+  border-radius: 99px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 5px;
+  align-items: center;
+  gap: 4px;
 }
 
 .pill-btn {
@@ -323,8 +441,8 @@ body {
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 500;
-  padding: 6px 11px;
-  border-radius: 9px;
+  padding: 6px 12px;
+  border-radius: 99px;
   cursor: pointer;
   transition: all 0.18s ease;
   white-space: nowrap;
@@ -332,7 +450,7 @@ body {
 
 .pill-btn:hover {
   color: var(--ink);
-  background: rgba(255, 252, 245, 0.72);
+  background: rgba(255, 252, 245, 0.78);
 }
 
 .pill-btn.active {
@@ -342,33 +460,138 @@ body {
   box-shadow: 0 2px 7px rgba(68, 56, 44, 0.10);
 }
 
-.pill-sep {
-  width: 1px;
-  height: 18px;
-  background: var(--border);
-  align-self: center;
-  margin: 0 2px;
+.places-popover {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  width: min(460px, calc(100vw - 24px));
+  padding: 10px 12px 12px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px) scale(0.98);
+  transform-origin: bottom center;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.hint-bar {
+.places-popover.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.places-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-size: 11px;
-  color: rgba(62, 53, 45, 0.82);
-  background: rgba(251, 246, 236, 0.72);
-  padding: 3px 10px;
-  border-radius: 10px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(94, 80, 65, 0.18);
+}
+
+.cutaway-chip {
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: rgba(255, 252, 246, 0.8);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.cutaway-chip:hover {
+  color: var(--ink);
+  background: #fffdf8;
+}
+
+.cutaway-chip.active {
+  background: #8c4d3e;
+  color: #fcf7ee;
+  border-color: #7c3f31;
+}
+
+.places-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.place-chip {
+  padding: 7px 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(94, 80, 65, 0.18);
+  background: rgba(255, 252, 246, 0.78);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.16s ease;
+}
+
+.place-chip:hover {
+  background: #fffdf8;
+  border-color: rgba(94, 80, 65, 0.36);
+}
+
+.place-chip.active {
+  background: #fffdf9;
+  border-color: #8c4d3e;
+  color: #7c3f31;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(140, 77, 62, 0.14);
+}
+
+/* Bottom Left: Collapsible Hand-drawn 2D Floorplan Minimap */
+.hud-minimap-wrap {
+  position: absolute;
+  bottom: 14px;
+  left: 16px;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   pointer-events: none;
 }
 
-/* Bottom Left: Hand-drawn 2D Floorplan Minimap */
 .hud-minimap {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
   padding: 8px;
-  display: flex;
+  display: none;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+}
+
+.hud-minimap.open {
+  display: flex;
+}
+
+.hud-minimap-toggle {
+  pointer-events: auto;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.hud-minimap-toggle:hover,
+.hud-minimap-toggle.active {
+  background: #fffdf8;
+  color: #7c3f31;
 }
 
 .minimap-title {
@@ -428,7 +651,7 @@ body {
 }
 
 .about-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 40;
   display: flex;
@@ -726,6 +949,229 @@ body {
   background: #773e30;
 }
 
+/* Welcome Choice Card shown on initial visit */
+.welcome-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(46, 38, 30, 0.26);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.welcome-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.welcome-card {
+  position: relative;
+  width: 100%;
+  max-width: 470px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  background:
+    radial-gradient(circle at top right, rgba(232, 198, 128, 0.22), transparent 46%),
+    radial-gradient(circle at bottom left, rgba(217, 143, 162, 0.16), transparent 48%),
+    #fbf6ec;
+  border: 1px solid rgba(94, 80, 65, 0.30);
+  border-radius: 18px;
+  box-shadow: 0 20px 52px rgba(54, 42, 30, 0.26), inset 0 0 0 5px rgba(251, 246, 236, 0.9), inset 0 0 0 6px rgba(176, 152, 122, 0.24);
+  padding: 24px 26px 20px;
+  color: var(--ink);
+  transform: translateY(10px) scale(0.98);
+  transition: transform 0.28s ease;
+  pointer-events: none;
+}
+
+.welcome-backdrop.open .welcome-card {
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.welcome-header {
+  margin-bottom: 16px;
+}
+
+.welcome-title {
+  margin-top: 3px;
+  font-family: 'Noto Serif TC', Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.welcome-sub {
+  margin-top: 6px;
+  font-size: 12.6px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.welcome-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.welcome-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 13px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.welcome-choice-btn .wc-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.welcome-choice-btn .wc-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.welcome-choice-btn .wc-copy strong {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.welcome-choice-btn .wc-copy small {
+  font-size: 11.8px;
+  line-height: 1.4;
+  opacity: 0.88;
+}
+
+.welcome-choice-btn.primary {
+  background: linear-gradient(135deg, #985544, #814536);
+  color: #fcf7ee;
+  border: 1px solid #753c2e;
+  box-shadow: 0 6px 18px rgba(140, 77, 62, 0.25);
+}
+
+.welcome-choice-btn.primary .wc-icon {
+  background: rgba(255, 248, 236, 0.18);
+}
+
+.welcome-choice-btn.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 9px 22px rgba(140, 77, 62, 0.30);
+}
+
+.welcome-choice-btn.secondary {
+  background: rgba(255, 252, 246, 0.90);
+  color: var(--ink);
+  border: 1px solid rgba(94, 80, 65, 0.26);
+  box-shadow: 0 3px 12px rgba(68, 56, 44, 0.08);
+}
+
+.welcome-choice-btn.secondary .wc-icon {
+  background: rgba(195, 154, 67, 0.14);
+}
+
+.welcome-choice-btn.secondary:hover {
+  background: #fffdf9;
+  border-color: rgba(94, 80, 65, 0.44);
+  transform: translateY(-1px);
+}
+
+.welcome-options {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(94, 80, 65, 0.20);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.welcome-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.2px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.welcome-check input {
+  accent-color: #8c4d3e;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.welcome-quality-pill {
+  border: 1px solid rgba(94, 80, 65, 0.24);
+  background: rgba(255, 252, 246, 0.80);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11.6px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.welcome-quality-pill.lite {
+  background: rgba(232, 244, 232, 0.88);
+  border-color: rgba(88, 138, 86, 0.38);
+  color: #2f5b2e;
+}
+
+/* Soft floating notification toast */
+.hud-toast {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 48;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: rgba(58, 48, 38, 0.88);
+  color: #fcf7ee;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  box-shadow: 0 6px 20px rgba(34, 28, 22, 0.24);
+}
+
+.hud-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
 /* Virtual Thumb-Joystick (shown on mobile / coarse-pointer devices) */
 .hud-joystick {
   display: none;
@@ -762,6 +1208,12 @@ body {
   bottom: 24px;
 }
 
+@media (pointer: coarse), (max-width: 900px) {
+  .orient-btn {
+    display: inline-flex;
+  }
+}
+
 @media (pointer: coarse), (max-width: 820px) {
   .hud-joystick {
     display: flex;
@@ -769,67 +1221,267 @@ body {
 }
 
 @media (max-width: 820px) {
-  .hud-minimap {
+  .hud-minimap-wrap {
     display: none;
   }
   .hud-top-actions {
-    top: 12px;
-    right: 12px;
-    gap: 5px;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 4px;
   }
   .hud-top-pill {
-    padding: 6px 10px;
-    font-size: 11.5px;
+    padding: 5px 8px;
+    font-size: 11px;
   }
   .hud-brand {
-    top: 12px;
-    left: 12px;
-    max-width: calc(100vw - 188px);
-    padding: 8px 11px;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    max-width: calc(100% - 210px);
+    padding: 5px 9px;
+    gap: 4px;
   }
   .brand-title {
-    font-size: 15px;
+    font-size: 12.5px;
   }
-  .room-desc {
+  .brand-sep,
+  .room-name,
+  .room-dot {
     display: none;
   }
   .hud-atmosphere {
-    top: 50px;
-    right: 12px;
-    width: 196px;
+    top: calc(max(10px, env(safe-area-inset-top)) + 36px);
+    right: max(10px, env(safe-area-inset-right));
+    width: 214px;
     padding: 9px 10px;
   }
   .hud-bottom {
-    left: 10px;
-    right: 10px;
-    transform: none;
-    max-width: none;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: calc(100% - 16px);
     bottom: max(10px, env(safe-area-inset-bottom));
   }
   #hud-root.hud-hidden .hud-bottom {
-    transform: translateY(16px);
+    transform: translateX(-50%) translateY(16px);
   }
   .nav-bar {
-    width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    justify-content: flex-start;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    padding: 4px 5px;
+    gap: 2px;
   }
-  .nav-bar::-webkit-scrollbar {
-    display: none;
+  .pill-btn {
+    padding: 6px 9px;
+    font-size: 12px;
   }
-  .hint-bar {
-    display: none;
+  .places-popover {
+    width: min(350px, calc(100vw - 20px));
+  }
+  .places-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .about-card {
     padding: 18px 16px 16px;
+    max-height: calc(100% - 24px);
   }
   .about-grid {
     grid-template-columns: 1fr;
   }
   .about-title {
     font-size: 20px;
+  }
+  .welcome-card {
+    padding: 20px 18px 16px;
+  }
+  .welcome-title {
+    font-size: 21px;
+  }
+}
+
+/* Compact landscape mobile layout (both CSS 90° simulated landscape & native short landscape) */
+#app-stage.simulated-landscape .hud-minimap-wrap {
+  display: none;
+}
+
+#app-stage.simulated-landscape .hud-joystick {
+  display: flex;
+  width: 78px;
+  height: 78px;
+  bottom: 58px;
+  left: 14px;
+}
+
+#app-stage.simulated-landscape .joystick-knob {
+  width: 32px;
+  height: 32px;
+}
+
+#app-stage.simulated-landscape .hud-top-actions {
+  top: 8px;
+  right: max(10px, env(safe-area-inset-top));
+  gap: 5px;
+}
+
+#app-stage.simulated-landscape .hud-top-pill {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+#app-stage.simulated-landscape .hud-brand {
+  top: 8px;
+  left: max(10px, env(safe-area-inset-bottom));
+  max-width: 220px;
+  padding: 5px 10px;
+}
+
+#app-stage.simulated-landscape .brand-title {
+  font-size: 13px;
+}
+
+#app-stage.simulated-landscape .brand-sep,
+#app-stage.simulated-landscape .room-name,
+#app-stage.simulated-landscape .room-dot {
+  display: inline-block;
+}
+
+#app-stage.simulated-landscape .hud-atmosphere {
+  top: 42px;
+  right: max(10px, env(safe-area-inset-top));
+  width: 210px;
+  padding: 8px 10px;
+  max-height: calc(100% - 102px);
+  overflow-y: auto;
+}
+
+#app-stage.simulated-landscape .season-btn {
+  padding: 4px 0;
+  font-size: 12.5px;
+}
+
+#app-stage.simulated-landscape .season-caption {
+  display: none;
+}
+
+#app-stage.simulated-landscape .slider-group {
+  margin-top: 6px;
+  padding-top: 6px;
+}
+
+#app-stage.simulated-landscape .hud-bottom {
+  left: 50%;
+  right: auto;
+  bottom: 8px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 20px);
+}
+
+#app-stage.simulated-landscape #hud-root.hud-hidden .hud-bottom {
+  transform: translateX(-50%) translateY(16px);
+}
+
+#app-stage.simulated-landscape .nav-bar {
+  padding: 4px 6px;
+  gap: 3px;
+}
+
+#app-stage.simulated-landscape .pill-btn {
+  padding: 5px 10px;
+  font-size: 11.8px;
+}
+
+#app-stage.simulated-landscape .places-popover {
+  width: min(460px, calc(100% - 16px));
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+#app-stage.simulated-landscape .places-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#app-stage.simulated-landscape .welcome-card,
+#app-stage.simulated-landscape .about-card {
+  max-height: calc(100% - 20px);
+  padding: 14px 18px;
+}
+
+#app-stage.simulated-landscape .welcome-choices {
+  flex-direction: row;
+}
+
+#app-stage.simulated-landscape .welcome-choice-btn {
+  padding: 10px 12px;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud-minimap-wrap {
+    display: none;
+  }
+  .hud-joystick {
+    display: flex;
+    width: 78px;
+    height: 78px;
+    bottom: 58px;
+    left: 14px;
+  }
+  .joystick-knob {
+    width: 32px;
+    height: 32px;
+  }
+  .hud-top-actions {
+    top: 8px;
+    right: max(10px, env(safe-area-inset-right));
+    gap: 5px;
+  }
+  .hud-brand {
+    top: 8px;
+    left: max(10px, env(safe-area-inset-left));
+    padding: 5px 10px;
+  }
+  .brand-title {
+    font-size: 13px;
+  }
+  .hud-atmosphere {
+    top: 42px;
+    right: max(10px, env(safe-area-inset-right));
+    width: 210px;
+    padding: 8px 10px;
+    max-height: calc(100% - 102px);
+    overflow-y: auto;
+  }
+  .season-caption {
+    display: none;
+  }
+  .slider-group {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .hud-bottom {
+    left: 50%;
+    right: auto;
+    bottom: 8px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 20px);
+  }
+  .nav-bar {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .places-popover {
+    width: min(460px, calc(100vw - 24px));
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .places-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .welcome-card,
+  .about-card {
+    max-height: calc(100% - 20px);
+    padding: 14px 18px;
+  }
+  .welcome-choices {
+    flex-direction: row;
+  }
+  .welcome-choice-btn {
+    padding: 10px 12px;
   }
 }

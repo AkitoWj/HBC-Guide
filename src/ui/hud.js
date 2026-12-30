@@ -2,6 +2,8 @@ export function createHud({
   root,
   rooms,
   seasons,
+  initialQuality = 'high',
+  initialInvertLook = false,
   onSelectSeason,
   onChangeHour,
   onChangeOutline,
@@ -11,31 +13,48 @@ export function createHud({
   onReplayTour,
   onToggleNight,
   onJoystickMove,
-  onToggleBgm
+  onToggleBgm,
+  onStartTourFromWelcome,
+  onStartWalkFromWelcome,
+  onToggleOrientation,
+  onToggleQuality,
+  onToggleInvertLook
 }) {
   let activeSeasonId = 'spring';
   let activeRoomId = 'gate';
   let activeMode = 'walk';
   let cutawayActive = false;
   let aboutOpen = false;
+  let welcomeOpen = true;
   let hudHidden = false;
+  let atmosOpen = false;
+  let placesOpen = false;
+  let minimapOpen = false;
+  let currentHourVal = 9.5;
+  let qualityMode = initialQuality === 'lite' ? 'lite' : 'high';
+  let simulatedLandscape = false;
+  let lastInkPercent = 52;
+  let toastTimer = null;
+
+  root.classList.add('welcome-active');
 
   root.innerHTML = `
     <div class="hud-top-actions">
+      <button class="wc-card hud-top-pill exit-tour-btn" id="hud-exit-tour-btn" aria-label="退出自動巡禮">⏹ 退出巡禮</button>
+      <button class="wc-card hud-top-pill atmos-trigger-btn" id="hud-atmos-trigger" aria-label="開啟四季與光影設定">🌸 春 · 09:30 ▾</button>
+      <button class="wc-card hud-top-pill orient-btn" id="hud-orient-btn" aria-label="切換橫向或直向觀看">↻ 橫向</button>
       <button class="wc-card hud-top-pill bgm-btn" id="hud-bgm-btn" aria-label="切換背景音樂">♪ 音樂</button>
-      <button class="wc-card hud-top-pill" id="hud-toggle-ui-btn" aria-label="切換選單顯示">隱藏選單</button>
+      <button class="wc-card hud-top-pill hide-ui-btn" id="hud-toggle-ui-btn" aria-label="切換選單顯示">隱藏</button>
     </div>
 
     <div class="wc-card hud-brand">
-      <div class="brand-title">新竹浸信會 <span class="en">HBC</span></div>
-      <div class="room-badge">
-        <span class="room-dot" id="hud-room-dot"></span>
-        <span id="hud-room-name">正門廣場</span>
-      </div>
-      <div class="room-desc" id="hud-room-desc"></div>
+      <span class="brand-title">新竹浸信會</span>
+      <span class="brand-sep">·</span>
+      <span class="room-dot" id="hud-room-dot"></span>
+      <span class="room-name" id="hud-room-name">正門廣場</span>
     </div>
 
-    <div class="wc-card hud-atmosphere">
+    <div class="wc-card hud-atmosphere" id="hud-atmosphere-panel">
       <div class="section-label">
         <span>臺灣四季氛圍</span>
         <span id="hud-season-title">春櫻盛放</span>
@@ -52,18 +71,37 @@ export function createHud({
         <input type="range" class="wc-slider" id="hud-hour-slider" min="6.0" max="22.0" step="0.1" value="9.5" />
       </div>
 
-      <div class="slider-group">
+      <div class="slider-group" id="hud-ink-group">
         <div class="section-label">
           <span>手繪速寫線條</span>
           <span id="hud-ink-label">52%</span>
         </div>
         <input type="range" class="wc-slider ink" id="hud-ink-slider" min="0" max="0.9" step="0.02" value="0.52" />
       </div>
+
+      <div class="slider-group">
+        <div class="section-label">
+          <span>畫質模式</span>
+          <span id="hud-quality-label">${initialQuality === 'lite' ? '老舊手機推薦' : '標準高畫質'}</span>
+        </div>
+        <button class="quality-toggle-btn" id="hud-quality-btn">${initialQuality === 'lite' ? '⚡ 輕量順暢' : '🎨 細緻水彩'}</button>
+      </div>
+
+      <div class="slider-group">
+        <div class="section-label">
+          <span>左右視角</span>
+          <span id="hud-look-label">${initialInvertLook ? '右滑拉畫面' : '右滑轉右'}</span>
+        </div>
+        <button class="quality-toggle-btn" id="hud-look-btn">${initialInvertLook ? '✋ 拖曳畫面' : '🎮 同向轉視角'}</button>
+      </div>
     </div>
 
-    <div class="wc-card hud-minimap">
-      <div class="minimap-title">平面導覽圖</div>
-      <canvas id="minimap-canvas" width="312" height="340"></canvas>
+    <div class="hud-minimap-wrap">
+      <div class="wc-card hud-minimap" id="hud-minimap-panel">
+        <div class="minimap-title">平面導覽圖</div>
+        <canvas id="minimap-canvas" width="312" height="340"></canvas>
+      </div>
+      <button class="wc-card hud-minimap-toggle" id="hud-minimap-toggle" aria-label="切換平面導覽圖">🗺 導覽圖</button>
     </div>
 
     <div class="hud-joystick" id="hud-joystick" aria-label="移動搖桿">
@@ -71,15 +109,20 @@ export function createHud({
     </div>
 
     <div class="hud-bottom">
-      <div class="wc-card nav-bar" id="hud-nav-bar">
-        <button class="pill-btn active" data-mode="walk">散步觀看</button>
-        <button class="pill-btn" data-mode="tour">▶ 自動巡禮</button>
-        <button class="pill-btn" data-mode="dollhouse">空中鳥瞰</button>
-        <button class="pill-btn" id="hud-cutaway-btn">剖面俯視</button>
-        <button class="pill-btn about-trigger-btn" id="hud-about-btn">關於</button>
-        <span class="pill-sep"></span>
+      <div class="wc-card places-popover" id="hud-places-popover">
+        <div class="places-header">
+          <span>快速前往空間</span>
+          <button class="cutaway-chip" id="hud-cutaway-btn">剖面俯視</button>
+        </div>
+        <div class="places-grid" id="hud-places-grid"></div>
       </div>
-      <div class="hint-bar">WASD / 方向鍵移動 · 拖曳旋轉視角 · 點擊地面自動前往 · 巡禮中按方向鍵可自由漫步</div>
+      <div class="wc-card nav-bar" id="hud-nav-bar">
+        <button class="pill-btn active" data-mode="walk">散步</button>
+        <button class="pill-btn" data-mode="tour">▶ 巡禮</button>
+        <button class="pill-btn" data-mode="dollhouse">鳥瞰</button>
+        <button class="pill-btn places-trigger-btn" id="hud-places-trigger">📍 景點 ▾</button>
+        <button class="pill-btn about-trigger-btn" id="hud-about-btn">關於</button>
+      </div>
     </div>
 
     <div class="about-backdrop" id="about-modal-backdrop" aria-hidden="true">
@@ -160,11 +203,65 @@ export function createHud({
         </div>
       </div>
     </div>
+
+    <div class="welcome-backdrop open" id="welcome-modal-backdrop" aria-hidden="false">
+      <div class="welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-card-title">
+        <div class="about-header welcome-header">
+          <div class="about-menorah" aria-hidden="true">
+            <svg width="46" height="38" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M32 6V45M24 45H40M28 45L32 40L36 45" stroke="#c39a43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M10 12C10 24 20 31 32 31C44 31 54 24 54 12" stroke="#c39a43" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M17.5 12C17.5 20.5 24 26 32 26C40 26 46.5 20.5 46.5 12" stroke="#c39a43" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M24.8 12C24.8 17 28 21 32 21C36 21 39.2 17 39.2 12" stroke="#c39a43" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="10" cy="8.5" r="2.2" fill="#dc9e47"/>
+              <circle cx="17.5" cy="8.5" r="2.2" fill="#dc9e47"/>
+              <circle cx="24.8" cy="8.5" r="2.2" fill="#dc9e47"/>
+              <circle cx="32" cy="4" r="2.5" fill="#dc9e47"/>
+              <circle cx="39.2" cy="8.5" r="2.2" fill="#dc9e47"/>
+              <circle cx="46.5" cy="8.5" r="2.2" fill="#dc9e47"/>
+              <circle cx="54" cy="8.5" r="2.2" fill="#dc9e47"/>
+            </svg>
+          </div>
+          <div class="about-eyebrow">HSINCHU BAPTIST CHURCH · 3D GUIDE</div>
+          <h2 class="welcome-title" id="welcome-card-title">歡迎來到新竹浸信會</h2>
+          <p class="welcome-sub">請選擇您想參觀的方式，隨時皆可切換四季、夜景與各個空間</p>
+        </div>
+
+        <div class="welcome-choices">
+          <button class="welcome-choice-btn primary" id="welcome-tour-btn">
+            <span class="wc-icon">▶</span>
+            <span class="wc-copy">
+              <strong>自動巡禮導覽</strong>
+              <small>跟隨鏡頭完整參觀教會，結束後顯示介紹卡片</small>
+            </span>
+          </button>
+          <button class="welcome-choice-btn secondary" id="welcome-walk-btn">
+            <span class="wc-icon">🚶</span>
+            <span class="wc-copy">
+              <strong>自由散步參觀</strong>
+              <small>自由移動、拖曳視角、切換四季與夜景</small>
+            </span>
+          </button>
+        </div>
+
+        <div class="welcome-options">
+          <label class="welcome-check">
+            <input type="checkbox" id="welcome-bgm-toggle" checked />
+            <span>♪ 同時開啟背景音樂</span>
+          </label>
+          <button class="welcome-quality-pill" id="welcome-quality-btn">${initialQuality === 'lite' ? '畫質：⚡ 輕量順暢' : '畫質：🎨 細緻水彩'}</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-toast" id="hud-toast" role="status" aria-live="polite"></div>
   `;
 
   const roomNameEl = root.querySelector('#hud-room-name');
-  const roomDescEl = root.querySelector('#hud-room-desc');
   const roomDotEl = root.querySelector('#hud-room-dot');
+  const atmosPanel = root.querySelector('#hud-atmosphere-panel');
+  const atmosTrigger = root.querySelector('#hud-atmos-trigger');
+  const exitTourBtn = root.querySelector('#hud-exit-tour-btn');
   const seasonRowEl = root.querySelector('#hud-season-row');
   const seasonTitleEl = root.querySelector('#hud-season-title');
   const seasonCaptionEl = root.querySelector('#hud-season-caption');
@@ -172,9 +269,20 @@ export function createHud({
   const hourLabel = root.querySelector('#hud-hour-label');
   const inkSlider = root.querySelector('#hud-ink-slider');
   const inkLabel = root.querySelector('#hud-ink-label');
+  const inkGroup = root.querySelector('#hud-ink-group');
+  const qualityBtn = root.querySelector('#hud-quality-btn');
+  const qualityLabel = root.querySelector('#hud-quality-label');
+  const lookBtn = root.querySelector('#hud-look-btn');
+  const lookLabel = root.querySelector('#hud-look-label');
   const navBar = root.querySelector('#hud-nav-bar');
+  const placesPopover = root.querySelector('#hud-places-popover');
+  const placesGrid = root.querySelector('#hud-places-grid');
+  const placesTrigger = root.querySelector('#hud-places-trigger');
+  const minimapPanel = root.querySelector('#hud-minimap-panel');
+  const minimapToggle = root.querySelector('#hud-minimap-toggle');
   const cutawayBtn = root.querySelector('#hud-cutaway-btn');
   const toggleUiBtn = root.querySelector('#hud-toggle-ui-btn');
+  const orientBtn = root.querySelector('#hud-orient-btn');
   const bgmBtn = root.querySelector('#hud-bgm-btn');
   const nightBtn = root.querySelector('#hud-night-btn');
   const joystickEl = root.querySelector('#hud-joystick');
@@ -185,8 +293,181 @@ export function createHud({
   const aboutCloseBtn = root.querySelector('#about-close-btn');
   const aboutContinueBtn = root.querySelector('#about-continue-btn');
   const aboutReplayTourBtn = root.querySelector('#about-replay-tour-btn');
+  const welcomeBackdrop = root.querySelector('#welcome-modal-backdrop');
+  const welcomeCard = welcomeBackdrop.querySelector('.welcome-card');
+  const welcomeTourBtn = root.querySelector('#welcome-tour-btn');
+  const welcomeWalkBtn = root.querySelector('#welcome-walk-btn');
+  const welcomeBgmToggle = root.querySelector('#welcome-bgm-toggle');
+  const welcomeQualityBtn = root.querySelector('#welcome-quality-btn');
+  const toastEl = root.querySelector('#hud-toast');
   const minimapCanvas = root.querySelector('#minimap-canvas');
   const mCtx = minimapCanvas.getContext('2d');
+
+  function showToast(message, durationMs = 3800) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show');
+      toastTimer = null;
+    }, durationMs);
+  }
+
+  const SEASON_EMOJIS = { spring: '🌸', summer: '🌿', autumn: '🍁', winter: '⛅' };
+
+  function updateAtmosTriggerLabel() {
+    const s = seasons[activeSeasonId];
+    if (!s || !atmosTrigger) return;
+    const isNight = currentHourVal >= 18.4 || currentHourVal <= 6.3;
+    const icon = isNight ? '🌙' : (SEASON_EMOJIS[s.id] || '🌸');
+    const timeText = isNight ? '夜景' : formatHour(currentHourVal);
+    atmosTrigger.textContent = `${icon} ${s.label} · ${timeText} ▾`;
+  }
+
+  function setAtmosOpen(open) {
+    atmosOpen = Boolean(open);
+    atmosPanel.classList.toggle('open', atmosOpen);
+    atmosTrigger.classList.toggle('active', atmosOpen);
+  }
+
+  function setPlacesOpen(open) {
+    placesOpen = Boolean(open);
+    placesPopover.classList.toggle('open', placesOpen);
+    placesTrigger.classList.toggle('active', placesOpen);
+  }
+
+  function setMinimapOpen(open) {
+    minimapOpen = Boolean(open);
+    minimapPanel.classList.toggle('open', minimapOpen);
+    minimapToggle.classList.toggle('active', minimapOpen);
+  }
+
+  function closePopovers() {
+    setAtmosOpen(false);
+    setPlacesOpen(false);
+  }
+
+  atmosTrigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = !atmosOpen;
+    setPlacesOpen(false);
+    setAtmosOpen(next);
+  });
+
+  placesTrigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = !placesOpen;
+    setAtmosOpen(false);
+    setPlacesOpen(next);
+  });
+
+  minimapToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMinimapOpen(!minimapOpen);
+  });
+
+  exitTourBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setActiveMode('walk');
+    onToggleMode('walk');
+  });
+
+  atmosPanel.addEventListener('pointerdown', (e) => e.stopPropagation());
+  placesPopover.addEventListener('pointerdown', (e) => e.stopPropagation());
+  window.addEventListener('pointerdown', (e) => {
+    if (atmosOpen && !atmosPanel.contains(e.target) && !atmosTrigger.contains(e.target)) {
+      setAtmosOpen(false);
+    }
+    if (placesOpen && !placesPopover.contains(e.target) && !placesTrigger.contains(e.target)) {
+      setPlacesOpen(false);
+    }
+  });
+
+  function setWelcomeOpen(open) {
+    welcomeOpen = Boolean(open);
+    welcomeBackdrop.classList.toggle('open', welcomeOpen);
+    welcomeBackdrop.setAttribute('aria-hidden', welcomeOpen ? 'false' : 'true');
+    root.classList.toggle('welcome-active', welcomeOpen);
+    if (welcomeOpen) closePopovers();
+  }
+
+  function openWelcomeCard() {
+    setWelcomeOpen(true);
+  }
+
+  function closeWelcomeCard() {
+    setWelcomeOpen(false);
+  }
+
+  function setQualityUI(mode) {
+    qualityMode = mode === 'lite' ? 'lite' : 'high';
+    const isLite = qualityMode === 'lite';
+    qualityBtn.textContent = isLite ? '⚡ 輕量順暢' : '🎨 細緻水彩';
+    qualityBtn.classList.toggle('lite', isLite);
+    qualityLabel.textContent = isLite ? '省電順暢中' : '標準高畫質';
+    welcomeQualityBtn.textContent = isLite ? '畫質：⚡ 輕量順暢' : '畫質：🎨 細緻水彩';
+    welcomeQualityBtn.classList.toggle('lite', isLite);
+    inkGroup.classList.toggle('disabled', isLite);
+    inkSlider.disabled = isLite;
+    inkLabel.textContent = isLite ? '順暢模式略過' : `${lastInkPercent}%`;
+  }
+
+  function setInvertLookUI(inverted) {
+    const isInv = Boolean(inverted);
+    if (lookBtn) lookBtn.textContent = isInv ? '✋ 拖曳畫面' : '🎮 同向轉視角';
+    if (lookLabel) lookLabel.textContent = isInv ? '右滑拉畫面' : '右滑轉右';
+  }
+
+  if (lookBtn) {
+    lookBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (onToggleInvertLook) onToggleInvertLook();
+    });
+  }
+
+  function setOrientationUI(isLandscape, isSimulated = false) {
+    simulatedLandscape = Boolean(isSimulated);
+    orientBtn.textContent = isLandscape ? '↻ 直式' : '↻ 橫向';
+    orientBtn.classList.toggle('active', Boolean(isLandscape));
+  }
+
+  orientBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (onToggleOrientation) onToggleOrientation();
+  });
+
+  qualityBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (onToggleQuality) onToggleQuality();
+  });
+
+  welcomeQualityBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (onToggleQuality) onToggleQuality();
+  });
+
+  welcomeTourBtn.addEventListener('click', () => {
+    const playBgm = Boolean(welcomeBgmToggle.checked);
+    closeWelcomeCard();
+    if (onStartTourFromWelcome) onStartTourFromWelcome(playBgm);
+  });
+
+  welcomeWalkBtn.addEventListener('click', () => {
+    const playBgm = Boolean(welcomeBgmToggle.checked);
+    closeWelcomeCard();
+    if (onStartWalkFromWelcome) onStartWalkFromWelcome(playBgm);
+  });
+
+  welcomeBackdrop.addEventListener('click', (e) => {
+    if (e.target === welcomeBackdrop) {
+      const playBgm = Boolean(welcomeBgmToggle.checked);
+      closeWelcomeCard();
+      if (onStartWalkFromWelcome) onStartWalkFromWelcome(playBgm);
+    }
+  });
+  welcomeCard.addEventListener('pointerdown', (e) => e.stopPropagation());
+  welcomeCard.addEventListener('pointerup', (e) => e.stopPropagation());
 
   function setAboutOpen(open) {
     aboutOpen = Boolean(open);
@@ -216,9 +497,13 @@ export function createHud({
   aboutCard.addEventListener('pointerdown', (e) => e.stopPropagation());
   aboutCard.addEventListener('pointerup', (e) => e.stopPropagation());
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && aboutOpen) {
+    if (e.code === 'Escape' && welcomeOpen) {
+      const playBgm = Boolean(welcomeBgmToggle.checked);
+      closeWelcomeCard();
+      if (onStartWalkFromWelcome) onStartWalkFromWelcome(playBgm);
+    } else if (e.code === 'Escape' && aboutOpen) {
       closeAboutCard();
-    } else if (e.code === 'KeyH' && !aboutOpen && e.target.tagName !== 'INPUT') {
+    } else if (e.code === 'KeyH' && !aboutOpen && !welcomeOpen && e.target.tagName !== 'INPUT') {
       setHudHidden(!hudHidden);
     } else if (e.code === 'KeyM' && e.target.tagName !== 'INPUT') {
       if (onToggleBgm) onToggleBgm();
@@ -240,7 +525,8 @@ export function createHud({
   function setHudHidden(hidden) {
     hudHidden = Boolean(hidden);
     root.classList.toggle('hud-hidden', hudHidden);
-    toggleUiBtn.textContent = hudHidden ? '☰ 顯示選單' : '隱藏選單';
+    toggleUiBtn.textContent = hudHidden ? '顯示' : '隱藏';
+    if (hudHidden) closePopovers();
   }
   toggleUiBtn.addEventListener('click', () => setHudHidden(!hudHidden));
 
@@ -250,8 +536,10 @@ export function createHud({
   let joyCenterY = 0;
   const JOY_RADIUS = 38;
   function updateJoystickFromPointer(clientX, clientY) {
-    const dx = clientX - joyCenterX;
-    const dy = clientY - joyCenterY;
+    const pdx = clientX - joyCenterX;
+    const pdy = clientY - joyCenterY;
+    const dx = simulatedLandscape ? pdy : pdx;
+    const dy = simulatedLandscape ? -pdx : pdy;
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(dist, JOY_RADIUS);
     const ang = Math.atan2(dy, dx);
@@ -274,27 +562,43 @@ export function createHud({
     const rect = joystickEl.getBoundingClientRect();
     joyCenterX = rect.left + rect.width * 0.5;
     joyCenterY = rect.top + rect.height * 0.5;
-    joystickEl.setPointerCapture(e.pointerId);
+    try {
+      joystickEl.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture errors on unsupported devices
+    }
     updateJoystickFromPointer(e.clientX, e.clientY);
   });
-  joystickEl.addEventListener('pointermove', (e) => {
-    if (joyPointerId !== e.pointerId) return;
-    e.stopPropagation();
+  window.addEventListener('pointermove', (e) => {
+    if (joyPointerId === null || joyPointerId !== e.pointerId) return;
     updateJoystickFromPointer(e.clientX, e.clientY);
   });
-  joystickEl.addEventListener('pointerup', (e) => {
-    if (joyPointerId !== e.pointerId) return;
-    e.stopPropagation();
+  window.addEventListener('pointerup', (e) => {
+    if (joyPointerId === null || joyPointerId !== e.pointerId) return;
     resetJoystick();
   });
-  joystickEl.addEventListener('pointercancel', resetJoystick);
+  window.addEventListener('pointercancel', (e) => {
+    if (joyPointerId === null || joyPointerId !== e.pointerId) return;
+    resetJoystick();
+  });
+  joystickEl.addEventListener('lostpointercapture', () => {
+    if (joyPointerId !== null) resetJoystick();
+  });
+  window.addEventListener('blur', () => {
+    if (joyPointerId !== null) resetJoystick();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && joyPointerId !== null) resetJoystick();
+  });
 
   function updateHourAndNightUI(h) {
+    currentHourVal = h;
     const isNight = h >= 18.4 || h <= 6.3;
     hourSlider.value = h.toFixed(1);
     hourLabel.textContent = isNight ? `${formatHour(h)} · 夜景` : formatHour(h);
     nightBtn.classList.toggle('active', isNight);
     nightBtn.textContent = isNight ? '☀ 回到日間' : '🌙 夜景模式';
+    updateAtmosTriggerLabel();
   }
 
   nightBtn.addEventListener('click', () => {
@@ -342,12 +646,17 @@ export function createHud({
   });
   inkSlider.addEventListener('input', () => {
     const v = parseFloat(inkSlider.value);
-    inkLabel.textContent = `${Math.round(v * 100)}%`;
+    lastInkPercent = Math.round(v * 100);
+    if (qualityMode !== 'lite') {
+      inkLabel.textContent = `${lastInkPercent}%`;
+    }
     onChangeOutline(v);
   });
 
   function setActiveMode(nextMode) {
     activeMode = nextMode;
+    root.classList.toggle('tour-immersive', nextMode === 'tour');
+    if (nextMode === 'tour') closePopovers();
     navBar.querySelectorAll('[data-mode]').forEach((b) => {
       b.classList.toggle('active', b.dataset.mode === nextMode);
     });
@@ -355,6 +664,7 @@ export function createHud({
 
   navBar.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      closePopovers();
       setActiveMode(btn.dataset.mode);
       onToggleMode(btn.dataset.mode);
     });
@@ -363,15 +673,17 @@ export function createHud({
   cutawayBtn.addEventListener('click', () => {
     cutawayActive = !cutawayActive;
     cutawayBtn.classList.toggle('active', cutawayActive);
+    setPlacesOpen(false);
     onToggleCutaway(cutawayActive);
   });
 
   rooms.forEach((r) => {
     const btn = document.createElement('button');
-    btn.className = `pill-btn${r.id === activeRoomId ? ' active' : ''}`;
+    btn.className = `place-chip${r.id === activeRoomId ? ' active' : ''}`;
     btn.dataset.room = r.id;
     btn.textContent = r.name;
     btn.addEventListener('click', () => {
+      setPlacesOpen(false);
       setActiveMode('walk');
       if (cutawayActive) {
         cutawayActive = false;
@@ -380,14 +692,13 @@ export function createHud({
       }
       onSelectRoom(r.id);
     });
-    navBar.appendChild(btn);
+    placesGrid.appendChild(btn);
   });
 
   function setActiveRoom(room) {
     activeRoomId = room.id;
     roomNameEl.textContent = room.name;
-    roomDescEl.textContent = room.desc;
-    navBar.querySelectorAll('[data-room]').forEach((b) => {
+    placesGrid.querySelectorAll('[data-room]').forEach((b) => {
       b.classList.toggle('active', b.dataset.room === room.id);
     });
   }
@@ -402,6 +713,7 @@ export function createHud({
   const mapZ = (wz) => ((wz + 34.5) / 58.5) * minimapCanvas.height;
 
   function drawMinimap(pose) {
+    if (!minimapOpen) return;
     const w = minimapCanvas.width;
     const h = minimapCanvas.height;
     mCtx.clearRect(0, 0, w, h);
@@ -492,6 +804,7 @@ export function createHud({
 
   setActiveRoom(rooms[0]);
   updateSeasonUI(seasons.spring);
+  setQualityUI(qualityMode);
 
   return {
     setActiveRoom,
@@ -500,10 +813,18 @@ export function createHud({
     syncAtmosphereUI: updateSeasonUI,
     setHudHidden,
     setBgmPlayingUI,
+    setQualityUI,
+    setInvertLookUI,
+    setOrientationUI,
+    closePopovers,
+    showToast,
     isHudHidden: () => hudHidden,
     openAboutCard,
     closeAboutCard,
     isAboutOpen: () => aboutOpen,
+    openWelcomeCard,
+    closeWelcomeCard,
+    isWelcomeOpen: () => welcomeOpen,
     drawMinimap
   };
 }

@@ -99,13 +99,29 @@ export function createAudioSystem(onStateChange) {
     playWithFade();
   }
 
-  function toggle() {
-    if (!audio.paused) {
+  function startFromGesture() {
+    userMuted = false;
+    detachUnlockListeners();
+    if (audio.paused) {
+      playWithFade();
+    }
+    return !audio.paused;
+  }
+
+  function setMuted(muted) {
+    if (muted) {
       userMuted = true;
       detachUnlockListeners();
       clearFade();
       audio.pause();
       return false;
+    }
+    return startFromGesture();
+  }
+
+  function toggle() {
+    if (!audio.paused) {
+      return setMuted(true);
     }
     userMuted = false;
     detachUnlockListeners();
@@ -115,6 +131,8 @@ export function createAudioSystem(onStateChange) {
 
   return {
     tryAutoStart,
+    startFromGesture,
+    setMuted,
     toggle,
     isPlaying: () => !audio.paused
   };

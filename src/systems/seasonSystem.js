@@ -315,8 +315,13 @@ export function createSeasonSystem(scene, sharedUniforms, church, lightShafts, o
 
   let currentSeason = SEASONS.spring;
   let currentHour = currentSeason.defaultHour;
+  let qualityMode = 'high';
   const dummy = new THREE.Object3D();
   const sunDir = new THREE.Vector3(0.4, 0.7, 0.3).normalize();
+
+  function getActiveParticleCount(season = currentSeason) {
+    return qualityMode === 'lite' ? Math.max(8, Math.round(season.particles.count * 0.38)) : season.particles.count;
+  }
 
   function rebuildParticlesForSeason(season) {
     particleGroup.remove(instMesh);
@@ -324,6 +329,7 @@ export function createSeasonSystem(scene, sharedUniforms, church, lightShafts, o
     const geo = mode === 'leaves' ? leafGeo : mode === 'motes' ? moteGeo : mode === 'mist' ? mistGeo : petalGeo;
     pMat.opacity = mode === 'mist' ? 0.14 : mode === 'motes' ? 0.55 : 0.92;
     instMesh = new THREE.InstancedMesh(geo, pMat, season.particles.count);
+    instMesh.count = getActiveParticleCount(season);
     instMesh.frustumCulled = false;
     const tmpColor = new THREE.Color();
     for (let i = 0; i < season.particles.count; i++) {
@@ -417,7 +423,10 @@ export function createSeasonSystem(scene, sharedUniforms, church, lightShafts, o
     }
 
     if (lightShafts) {
-      lightShafts.update(sunDir, '#' + sunLight.color.getHexString(), s.beamIntensity * dayBright * (1.0 - nightFactor * 0.92));
+      lightShafts.group.visible = qualityMode === 'high';
+      if (qualityMode === 'high') {
+        lightShafts.update(sunDir, '#' + sunLight.color.getHexString(), s.beamIntensity * dayBright * (1.0 - nightFactor * 0.92));
+      }
     }
   }
 
@@ -470,7 +479,8 @@ export function createSeasonSystem(scene, sharedUniforms, church, lightShafts, o
   function update(dt, elapsedSec) {
     skyMat.uniforms.uTime.value = elapsedSec;
     const mode = currentSeason.particles.mode;
-    const count = currentSeason.particles.count;
+    const count = getActiveParticleCount(currentSeason);
+    instMesh.count = count;
     const wind = currentSeason.wind;
 
     for (let i = 0; i < count; i++) {
@@ -514,6 +524,17 @@ export function createSeasonSystem(scene, sharedUniforms, church, lightShafts, o
     instMesh.instanceMatrix.needsUpdate = true;
   }
 
+  function setQualityMode(mode) {
+    qualityMode = mode === 'lite' ? 'lite' : 'high';
+    sunLight.castShadow = qualityMode === 'high';
+    if (lightShafts) {
+      lightShafts.group.visible = qualityMode === 'high';
+    }
+    instMesh.count = getActiveParticleCount(currentSeason);
+    updateLighting();
+    return qualityMode;
+  }
+
   setSeason('spring');
 
   return {
@@ -523,6 +544,7 @@ export function createSeasonSystem(scene, sharedUniforms, church, lightShafts, o
     toggleNight,
     randomizeSeasonAndTime,
     isNightHour,
+    setQualityMode,
     update,
     getCurrentSeason: () => currentSeason,
     getCurrentHour: () => currentHour,

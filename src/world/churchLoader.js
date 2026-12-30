@@ -104,7 +104,9 @@ export async function loadOfficialHbcChurch(sceneData, textures, sharedUniforms,
     else if (rootName === '一樓' || rootName === '鐘塔井與控制室') nodeBase = 1;
     else if (rootName === '右側牆' || rootName === '左側牆' || rootName === '燈台牆') nodeBase = 0;
     else if (rootName === '正面牆' || rootName === '講台後牆' || rootName === '講台圓龕' || rootName === '看台') nodeBase = -1;
-    else if (rootName === '門廊' || rootName === '鐘塔' || rootName === '燈台' || rootName === '屋頂') nodeBase = -2;
+    else if (rootName === '屋頂') nodeBase = -1;
+    else if (rootName === '鐘塔' || rootName === '燈台') nodeBase = -2;
+    else if (rootName === '門廊') nodeBase = -3;
 
     let matOff = 0;
     if (matName === '牆') matOff = 2;

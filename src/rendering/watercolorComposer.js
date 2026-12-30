@@ -179,6 +179,8 @@ export function createWatercolorComposer(renderer, scene, camera, paperTexture) 
   const outputPass = new OutputPass();
   composer.addPass(outputPass);
 
+  let qualityMode = 'high';
+
   function setSize(w, h) {
     const pr = Math.min(renderer.getPixelRatio(), 2.0);
     const nw = Math.max(1, Math.floor(w * pr));
@@ -190,6 +192,12 @@ export function createWatercolorComposer(renderer, scene, camera, paperTexture) 
   }
 
   function render(skipObjects = []) {
+    if (qualityMode === 'lite') {
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+      return;
+    }
+
     // 1. Render normal + depth buffer with translucent particles/sunbeams/glass hidden & per-tier polygonOffset!
     const prevVisibility = skipObjects.map((o) => o.visible);
     skipObjects.forEach((o) => { o.visible = false; });
@@ -230,11 +238,18 @@ export function createWatercolorComposer(renderer, scene, camera, paperTexture) 
     composer.render();
   }
 
+  function setQualityMode(mode) {
+    qualityMode = mode === 'lite' ? 'lite' : 'high';
+    return qualityMode;
+  }
+
   return {
     composer,
     wcPass,
     setSize,
     render,
+    setQualityMode,
+    getQualityMode: () => qualityMode,
     setOutlineStrength(val) {
       wcPass.uniforms.uOutlineStrength.value = val;
     },

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="72%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#fbf3ef" />
+    </radialGradient>
+    <linearGradient id="hbcCoral" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#df9183" />
+      <stop offset="100%" stop-color="#c46b5e" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#d99083" stroke-width="2" />
+
+  <g fill="url(#hbcCoral)">
+    <!-- 7 flat-topped candle tips aligned evenly along the top horizontal line -->
+    <rect x="13.2" y="12.5" width="3.0" height="3.2" rx="0.6" />
+    <rect x="18.9" y="12.5" width="3.0" height="3.2" rx="0.6" />
+    <rect x="24.6" y="12.5" width="3.0" height="3.2" rx="0.6" />
+    <rect x="30.5" y="12.5" width="3.0" height="3.2" rx="0.6" />
+    <rect x="36.4" y="12.5" width="3.0" height="3.2" rx="0.6" />
+    <rect x="42.1" y="12.5" width="3.0" height="3.2" rx="0.6" />
+    <rect x="47.8" y="12.5" width="3.0" height="3.2" rx="0.6" />
+
+    <!-- Central vertical stem -->
+    <rect x="30.5" y="17.8" width="3.0" height="28.4" rx="0.5" />
+
+    <!-- Trapezoidal pedestal base -->
+    <path d="M27.6 45.4H36.4L39.2 50.8H24.8Z" />
+
+    <!-- 3 symmetrical pairs of sweeping curved wing / olive-leaf fronds flanking the lower stem -->
+    <!-- Left wings -->
+    <path d="M29.4 42.2C20.2 40.6 12.2 35.8 7.8 29.2C14.2 32.0 21.8 35.6 29.4 39.2Z" />
+    <path d="M29.4 46.0C20.8 44.6 13.8 41.2 9.4 36.2C15.8 38.6 22.8 41.0 29.4 43.2Z" />
+    <path d="M29.4 49.4C22.4 48.6 16.6 46.2 12.6 42.6C18.0 44.4 23.6 46.0 29.4 47.0Z" />
+    <!-- Right wings -->
+    <path d="M34.6 42.2C43.8 40.6 51.8 35.8 56.2 29.2C49.8 32.0 42.2 35.6 34.6 39.2Z" />
+    <path d="M34.6 46.0C43.2 44.6 50.2 41.2 54.6 36.2C48.2 38.6 41.2 41.0 34.6 43.2Z" />
+    <path d="M34.6 49.4C41.6 48.6 47.4 46.2 51.4 42.6C46.0 44.4 40.4 46.0 34.6 47.0Z" />
+  </g>
+
+  <!-- 3 nested smooth semicircular U-shaped Menorah arms -->
+  <g fill="none" stroke="url(#hbcCoral)" stroke-linecap="butt">
+    <path d="M14.7 17.8V21.0C14.7 30.8 22.2 37.8 32 37.8C41.8 37.8 49.3 30.8 49.3 21.0V17.8" stroke-width="2.9" />
+    <path d="M20.4 17.8V20.6C20.4 27.6 25.4 32.4 32 32.4C38.6 32.4 43.6 27.6 43.6 20.6V17.8" stroke-width="2.8" />
+    <path d="M26.1 17.8V20.0C26.1 24.0 28.6 27.0 32 27.0C35.4 27.0 37.9 24.0 37.9 20.0V17.8" stroke-width="2.7" />
+  </g>
+</svg>

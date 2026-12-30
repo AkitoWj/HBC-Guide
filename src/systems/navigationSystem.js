@@ -85,12 +85,100 @@ export function createNavigationSystem(
   const EYE_HEIGHT = 1.56;
   const WALL_RADIUS = 0.34;
   const DEFAULT_FOV = 54;
+  const INTRO_AERIAL_VIEW = {
+    position: [28, 22, 31],
+    target: [4.2, 4.0, -10.5],
+    fov: 40
+  };
 
-  let mode = 'walk'; // 'walk' | 'dollhouse' | 'tour'
+  let mode = 'intro'; // 'intro' | 'walk' | 'dollhouse' | 'tour'
   let yaw = 0;
   let pitch = 0;
   let footPos = new THREE.Vector3(7.4, 0.0, 15.6);
   let lastRoomId = '';
+  let simulatedLandscape = false;
+  let baseFov = INTRO_AERIAL_VIEW.fov;
+  let introFly = null;
+
+  function getEffectiveFov(rawFov) {
+    if (camera.aspect < 0.85) {
+      return Math.min(72, rawFov + Math.min(14, (0.85 - camera.aspect) * 28));
+    }
+    return rawFov;
+  }
+
+  function toStageCoords(clientX, clientY) {
+    if (!simulatedLandscape) {
+      return { x: clientX, y: clientY, w: window.innerWidth, h: window.innerHeight };
+    }
+    return {
+      x: clientY,
+      y: window.innerWidth - clientX,
+      w: window.innerHeight,
+      h: window.innerWidth
+    };
+  }
+
+  function refreshFov() {
+    if (mode === 'walk' || mode === 'intro') {
+      camera.fov = getEffectiveFov(baseFov);
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  function setIntroAerialView() {
+    mode = 'intro';
+    orbit.enabled = false;
+    transition = null;
+    walkClickTarget = null;
+    introFly = null;
+    camera.position.fromArray(INTRO_AERIAL_VIEW.position);
+    camera.lookAt(
+      INTRO_AERIAL_VIEW.target[0],
+      INTRO_AERIAL_VIEW.target[1],
+      INTRO_AERIAL_VIEW.target[2]
+    );
+    baseFov = INTRO_AERIAL_VIEW.fov;
+    camera.fov = getEffectiveFov(baseFov);
+    camera.updateProjectionMatrix();
+  }
+
+  function flyFromIntroToRoom(roomId = 'gate') {
+    const r = CURATED_ROOMS.find((x) => x.id === roomId) || CURATED_ROOMS[0];
+    const view = r.customView || sceneData.views?.[r.viewKey];
+    if (!view) {
+      goToRoom(roomId, true);
+      return;
+    }
+    const eyeDest = new THREE.Vector3().fromArray(view.position);
+    const targetVec = new THREE.Vector3().fromArray(view.target);
+    const footDest = eyeDest.clone();
+    footDest.y -= EYE_HEIGHT;
+    const angles = computeYawPitch(eyeDest, targetVec);
+    const endQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(angles.pitch, angles.yaw, 0, 'YXZ')
+    );
+    const destBaseFov = Math.min(62, Math.max(46, view.fov || DEFAULT_FOV));
+
+    mode = 'intro';
+    orbit.enabled = false;
+    transition = null;
+    walkClickTarget = null;
+    introFly = {
+      elapsed: 0,
+      duration: 1.25,
+      startPos: camera.position.clone(),
+      endPos: eyeDest,
+      startQuat: camera.quaternion.clone(),
+      endQuat,
+      startFov: camera.fov,
+      endFov: getEffectiveFov(destBaseFov),
+      destFoot: footDest,
+      destYaw: angles.yaw,
+      destPitch: angles.pitch,
+      destBaseFov
+    };
+  }
 
   let transition = null;
   let walkClickTarget = null;
@@ -100,12 +188,24 @@ export function createNavigationSystem(
   const raycaster = new THREE.Raycaster();
   const downDir = new THREE.Vector3(0, -1, 0);
   const pointerDownPos = { x: 0, y: 0 };
+  let pointerDownTime = 0;
   let lastPointerX = 0;
   let lastPointerY = 0;
   let activePointerId = null;
   let isDragging = false;
+  let invertLook = false;
   let joyX = 0;
   let joyY = 0;
+
+  function resetInputState() {
+    keys.clear();
+    isDragging = false;
+    activePointerId = null;
+    joyX = 0;
+    joyY = 0;
+    walkClickTarget = null;
+    ringMat.opacity = 0;
+  }
 
   // OrbitControls for aerial dollhouse / cutaway view
   const orbit = new OrbitControls(camera, domElement);
@@ -130,7 +230,73 @@ export function createNavigationSystem(
   const walkRing = new THREE.Mesh(ringGeo, ringMat);
   walkRing.position.y = 0.25;
 
-  const flightSamples = sceneData.flight?.samples || [];
+  function buildLobbyLookSamples(startSample, endSample) {
+    const kfs = [
+      { t: 0.0, p: startSample.p, d: startSample.d, fov: startSample.fov },
+      // Turn north-west to view 主任牧師辦公室 glass partition
+      { t: 0.22, p: [10.75, 1.7, -24.55], d: [-0.22, -0.02, -0.98], fov: 62 },
+      // Pan smoothly across 傳道人辦公室 (MERRY CHRISTMAS glass wall & TV kiosk)
+      { t: 0.5, p: [11.1, 1.7, -24.75], d: [0.22, -0.02, -0.97], fov: 62 },
+      // Glance at east café seating & floor-standing AC
+      { t: 0.72, p: [11.2, 1.7, -24.65], d: [0.66, -0.02, -0.75], fov: 61 },
+      // Turn smoothly back south toward the 6-pane glass double doors to exit outside
+      { t: 1.0, p: endSample.p, d: endSample.d, fov: endSample.fov }
+    ];
+    const dirToAngles = (d) => {
+      const len = Math.hypot(d[0], d[1], d[2]) || 1;
+      const nx = d[0] / len;
+      const ny = d[1] / len;
+      const nz = d[2] / len;
+      return {
+        yaw: Math.atan2(-nx, -nz),
+        pitch: Math.asin(THREE.MathUtils.clamp(ny, -1, 1))
+      };
+    };
+    const anglesToDir = (y, p) => {
+      const cp = Math.cos(p);
+      return [-Math.sin(y) * cp, Math.sin(p), -Math.cos(y) * cp];
+    };
+    const out = [];
+    const totalSteps = 24;
+    for (let s = 1; s < totalSteps; s++) {
+      const u = s / totalSteps;
+      let k0 = kfs[0];
+      let k1 = kfs[kfs.length - 1];
+      for (let j = 0; j < kfs.length - 1; j++) {
+        if (u >= kfs[j].t && u <= kfs[j + 1].t) {
+          k0 = kfs[j];
+          k1 = kfs[j + 1];
+          break;
+        }
+      }
+      const local = (u - k0.t) / Math.max(1e-4, k1.t - k0.t);
+      const ease = local * local * (3 - 2 * local);
+      const a0 = dirToAngles(k0.d);
+      const a1 = dirToAngles(k1.d);
+      const dYaw = ((a1.yaw - a0.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const yInterp = a0.yaw + dYaw * ease;
+      const pInterp = THREE.MathUtils.lerp(a0.pitch, a1.pitch, ease);
+      out.push({
+        p: [
+          THREE.MathUtils.lerp(k0.p[0], k1.p[0], ease),
+          THREE.MathUtils.lerp(k0.p[1], k1.p[1], ease),
+          THREE.MathUtils.lerp(k0.p[2], k1.p[2], ease)
+        ],
+        d: anglesToDir(yInterp, pInterp),
+        fov: THREE.MathUtils.lerp(k0.fov, k1.fov, ease)
+      });
+    }
+    return out;
+  }
+
+  const rawSamples = sceneData.flight?.samples || [];
+  const flightSamples = rawSamples.length > 165
+    ? [
+        ...rawSamples.slice(0, 155),
+        ...buildLobbyLookSamples(rawSamples[154], rawSamples[160]),
+        ...rawSamples.slice(160)
+      ]
+    : rawSamples;
   const sampleInterval = sceneData.flight?.secondsPerSample || 0.25;
   const flightDuration = Math.max(0.25, (flightSamples.length - 1) * sampleInterval);
 
@@ -248,7 +414,8 @@ export function createNavigationSystem(
       footPos.copy(footDest);
       yaw = angles.yaw;
       pitch = angles.pitch;
-      camera.fov = Math.min(62, Math.max(46, view.fov || DEFAULT_FOV));
+      baseFov = Math.min(62, Math.max(46, view.fov || DEFAULT_FOV));
+      camera.fov = getEffectiveFov(baseFov);
       camera.updateProjectionMatrix();
       applyWalkCamera();
       transition = null;
@@ -257,6 +424,7 @@ export function createNavigationSystem(
       const startPos = footPos.clone();
       const startYaw = yaw;
       let deltaYaw = ((angles.yaw - startYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      baseFov = Math.min(62, Math.max(46, view.fov || DEFAULT_FOV));
       transition = {
         elapsed: 0,
         duration: 0.72,
@@ -267,16 +435,68 @@ export function createNavigationSystem(
         startPitch: pitch,
         endPitch: angles.pitch,
         startFov: camera.fov,
-        endFov: Math.min(62, Math.max(46, view.fov || DEFAULT_FOV))
+        endFov: getEffectiveFov(baseFov)
       };
     }
   }
 
+  function resetToGateGround() {
+    const gateView = sceneData.views?.['外1_大門口'];
+    if (!gateView) return;
+    const eyeDest = new THREE.Vector3().fromArray(gateView.position);
+    const targetVec = new THREE.Vector3().fromArray(gateView.target);
+    footPos.set(eyeDest.x, eyeDest.y - EYE_HEIGHT, eyeDest.z);
+    const angles = computeYawPitch(eyeDest, targetVec);
+    yaw = angles.yaw;
+    pitch = angles.pitch;
+    baseFov = Math.min(62, Math.max(46, gateView.fov || DEFAULT_FOV));
+    camera.fov = getEffectiveFov(baseFov);
+    camera.updateProjectionMatrix();
+    applyWalkCamera();
+    detectRoom();
+  }
+
+  function ensureSafeWalkGround() {
+    const inBounds =
+      footPos.x >= -13.2 &&
+      footPos.x <= 18.8 &&
+      footPos.z >= -32.6 &&
+      footPos.z <= 25.5;
+    if (inBounds && footPos.y <= 4.0 && footPos.y >= -0.6) {
+      const origin = new THREE.Vector3(footPos.x, footPos.y + 1.2, footPos.z);
+      raycaster.set(origin, downDir);
+      raycaster.near = 0.05;
+      raycaster.far = 6.0;
+      const hits = raycaster.intersectObjects(church.solidColliderMeshes, false);
+      if (hits.length > 0 && hits[0].point.y <= 4.0) {
+        footPos.y = hits[0].point.y;
+        baseFov = DEFAULT_FOV;
+        camera.fov = getEffectiveFov(baseFov);
+        camera.updateProjectionMatrix();
+        applyWalkCamera();
+        detectRoom();
+        return;
+      }
+    }
+    resetToGateGround();
+  }
+
   function setMode(nextMode) {
     if (nextMode === mode && nextMode !== 'dollhouse') return;
-    mode = nextMode;
+    const prevMode = mode;
+    introFly = null;
     transition = null;
     walkClickTarget = null;
+    keys.clear();
+    isDragging = false;
+    activePointerId = null;
+
+    if (nextMode === 'walk' && prevMode === 'intro') {
+      goToRoom('gate', true);
+      return;
+    }
+
+    mode = nextMode;
 
     if (mode === 'dollhouse') {
       orbit.enabled = true;
@@ -291,9 +511,10 @@ export function createNavigationSystem(
       tourTime = 0;
     } else {
       orbit.enabled = false;
-      camera.fov = DEFAULT_FOV;
-      camera.updateProjectionMatrix();
-      applyWalkCamera();
+      if (prevMode === 'tour') {
+        footPos.set(camera.position.x, camera.position.y - EYE_HEIGHT, camera.position.z);
+      }
+      ensureSafeWalkGround();
     }
     if (onModeChange) onModeChange(mode);
   }
@@ -316,70 +537,90 @@ export function createNavigationSystem(
 
   // Event listeners
   function onKeyDown(e) {
-    keys.add(e.code);
+    const isMoveKey = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code);
+    if (isMoveKey && (mode === 'dollhouse' || mode === 'intro')) {
+      return;
+    }
     if (e.code.startsWith('Arrow') || e.code === 'Space') {
       e.preventDefault();
     }
-    // Pressing movement keys during guided tour seamlessly returns control to Walk Mode
-    if (mode === 'tour' && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    // Pressing movement keys during guided tour safely returns control to Walk Mode on solid ground
+    if (mode === 'tour' && isMoveKey) {
       mode = 'walk';
-      if (onModeChange) onModeChange('walk');
       footPos.set(camera.position.x, camera.position.y - EYE_HEIGHT, camera.position.z);
+      ensureSafeWalkGround();
+      if (onModeChange) onModeChange('walk');
     }
+    keys.add(e.code);
   }
   function onKeyUp(e) {
     keys.delete(e.code);
   }
   function onPointerDown(e) {
-    if ((e.pointerType === 'mouse' && e.button !== 0) || mode !== 'walk') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Allow immediate drag-to-look if user touches canvas during the brief intro fly-down
+    if (mode === 'intro' && introFly) {
+      const done = introFly;
+      introFly = null;
+      mode = 'walk';
+      footPos.copy(done.destFoot);
+      yaw = done.destYaw;
+      pitch = done.destPitch;
+      baseFov = done.destBaseFov;
+      camera.fov = getEffectiveFov(baseFov);
+      camera.updateProjectionMatrix();
+      applyWalkCamera();
+      detectRoom();
+      if (onModeChange) onModeChange('walk');
+    }
+    if (mode !== 'walk') return;
+    if (transition) transition = null;
+    if (e.pointerType !== 'mouse' && isDragging && activePointerId !== null && activePointerId !== e.pointerId) return;
+    const pt = toStageCoords(e.clientX, e.clientY);
     isDragging = true;
     activePointerId = e.pointerId;
-    pointerDownPos.x = e.clientX;
-    pointerDownPos.y = e.clientY;
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
+    pointerDownTime = performance.now();
+    pointerDownPos.x = pt.x;
+    pointerDownPos.y = pt.y;
+    lastPointerX = pt.x;
+    lastPointerY = pt.y;
+    if (e.pointerType !== 'mouse') {
+      try {
+        domElement.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture errors on unsupported devices
+      }
+    }
   }
   function onPointerMove(e) {
-    if (!isDragging || mode !== 'walk') return;
-    if (activePointerId !== null && e.pointerId !== activePointerId) return;
-    // Use clientX/clientY deltas so touch drag rotation works reliably on iOS Safari & Android
-    const dx = e.clientX - lastPointerX;
-    const dy = e.clientY - lastPointerY;
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
-    const sens = e.pointerType === 'touch' ? 0.0052 : 0.0042;
-    yaw -= dx * sens;
-    pitch = THREE.MathUtils.clamp(pitch - dy * (sens * 0.9), -0.82, 0.78);
-  }
-  function onPointerUp(e) {
-    if (activePointerId !== null && e.pointerId !== activePointerId) return;
-    if (mode !== 'walk') {
+    if (!isDragging || mode !== 'walk' || activePointerId === null || e.pointerId !== activePointerId) return;
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
       isDragging = false;
       activePointerId = null;
       return;
     }
-    const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-    isDragging = false;
-    activePointerId = null;
-    if (moved < 6) {
-      const rect = domElement.getBoundingClientRect();
-      const ndc = new THREE.Vector2(
-        ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        -((e.clientY - rect.top) / rect.height) * 2 + 1
-      );
-      raycaster.setFromCamera(ndc, camera);
-      raycaster.far = 36;
-      const hits = raycaster.intersectObjects(church.solidColliderMeshes, false);
-      if (hits.length > 0 && hits[0].face?.normal) {
-        // Accept mostly horizontal floor surfaces near player's level
-        const nWorld = hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld);
-        if (nWorld.y > 0.65 && Math.abs(hits[0].point.y - footPos.y) < 1.8) {
-          walkClickTarget = hits[0].point.clone();
-          walkRing.position.set(hits[0].point.x, hits[0].point.y + 0.03, hits[0].point.z);
-          ringMat.opacity = 0.76;
-        }
+    // Use stage-mapped coords so touch drag rotation works cleanly in portrait & 90° simulated landscape
+    const pt = toStageCoords(e.clientX, e.clientY);
+    const dx = THREE.MathUtils.clamp(pt.x - lastPointerX, -90, 90);
+    const dy = THREE.MathUtils.clamp(pt.y - lastPointerY, -90, 90);
+    lastPointerX = pt.x;
+    lastPointerY = pt.y;
+    const sens = e.pointerType === 'touch' ? 0.0052 : 0.0042;
+    const yawSign = invertLook ? 1 : -1;
+    yaw += dx * sens * yawSign;
+    pitch = THREE.MathUtils.clamp(pitch - dy * (sens * 0.9), -0.82, 0.78);
+  }
+  function onPointerUp(e) {
+    if (!isDragging || activePointerId === null || e.pointerId !== activePointerId) return;
+    if (e.pointerType !== 'mouse') {
+      try {
+        domElement.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore release errors
       }
     }
+    isDragging = false;
+    activePointerId = null;
   }
   function onPointerCancel(e) {
     if (activePointerId === e.pointerId) {
@@ -387,16 +628,32 @@ export function createNavigationSystem(
       activePointerId = null;
     }
   }
+  function onVisibilityChange() {
+    if (document.hidden) resetInputState();
+  }
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', resetInputState);
+  document.addEventListener('visibilitychange', onVisibilityChange);
   domElement.addEventListener('pointerdown', onPointerDown);
+  domElement.addEventListener('lostpointercapture', onPointerCancel);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerCancel);
 
-  // Initialize hero landing view: exact `外1_大門口` from scene.json!
-  goToRoom('gate', true);
+  // Initialize hero landing view: frozen aerial overview framing Sanctuary & golden Menorah
+  const gateView = sceneData.views?.['外1_大門口'];
+  if (gateView) {
+    footPos.set(gateView.position[0], gateView.position[1] - EYE_HEIGHT, gateView.position[2]);
+    const gAngles = computeYawPitch(
+      new THREE.Vector3().fromArray(gateView.position),
+      new THREE.Vector3().fromArray(gateView.target)
+    );
+    yaw = gAngles.yaw;
+    pitch = gAngles.pitch;
+  }
+  setIntroAerialView();
 
   function updateTour(dt) {
     if (flightSamples.length < 2) return;
@@ -436,9 +693,7 @@ export function createNavigationSystem(
 
     if (finished) {
       mode = 'walk';
-      camera.fov = DEFAULT_FOV;
-      camera.updateProjectionMatrix();
-      applyWalkCamera();
+      ensureSafeWalkGround();
       if (onModeChange) onModeChange('walk');
       if (onTourComplete) onTourComplete();
     }
@@ -449,7 +704,39 @@ export function createNavigationSystem(
     tourTime = Math.max(0, flightDuration - 0.15);
   }
 
+  function seekTourTo(sampleIndex) {
+    if (mode !== 'tour') setMode('tour');
+    const maxT = Math.max(0, flightDuration - 0.05);
+    tourTime = THREE.MathUtils.clamp(sampleIndex * sampleInterval, 0, maxT);
+  }
+
   function update(dt) {
+    if (mode === 'intro') {
+      if (introFly) {
+        introFly.elapsed += dt;
+        const raw = Math.min(1, introFly.elapsed / introFly.duration);
+        const ease = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+        camera.position.lerpVectors(introFly.startPos, introFly.endPos, ease);
+        camera.quaternion.slerpQuaternions(introFly.startQuat, introFly.endQuat, ease);
+        camera.fov = THREE.MathUtils.lerp(introFly.startFov, introFly.endFov, ease);
+        camera.updateProjectionMatrix();
+        if (raw >= 1) {
+          const done = introFly;
+          introFly = null;
+          mode = 'walk';
+          footPos.copy(done.destFoot);
+          yaw = done.destYaw;
+          pitch = done.destPitch;
+          baseFov = done.destBaseFov;
+          camera.fov = getEffectiveFov(baseFov);
+          camera.updateProjectionMatrix();
+          applyWalkCamera();
+          detectRoom();
+          if (onModeChange) onModeChange('walk');
+        }
+      }
+      return;
+    }
     if (mode === 'dollhouse') {
       orbit.update();
       return;
@@ -530,18 +817,35 @@ export function createNavigationSystem(
     joyY = Math.max(-1, Math.min(1, y));
     if (mode === 'tour' && (Math.abs(joyX) > 0.15 || Math.abs(joyY) > 0.15)) {
       mode = 'walk';
-      if (onModeChange) onModeChange('walk');
       footPos.set(camera.position.x, camera.position.y - EYE_HEIGHT, camera.position.z);
+      ensureSafeWalkGround();
+      if (onModeChange) onModeChange('walk');
     }
+  }
+
+  function setSimulatedLandscape(enabled) {
+    simulatedLandscape = Boolean(enabled);
+  }
+
+  function setInvertLook(enabled) {
+    invertLook = Boolean(enabled);
+    return invertLook;
   }
 
   return {
     update,
     goToRoom,
     setMode,
+    setIntroAerialView,
+    flyFromIntroToRoom,
     setJoystick,
+    setSimulatedLandscape,
+    setInvertLook,
+    isInvertLook: () => invertLook,
+    refreshFov,
     applyCutawayCamera,
     finishTourNearEnd,
+    seekTourTo,
     getMode: () => mode,
     getPlayerPose: () => ({ x: footPos.x, y: footPos.y, z: footPos.z, yaw }),
     walkRing

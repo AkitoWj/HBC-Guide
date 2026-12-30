@@ -166,6 +166,7 @@ export function buildMenorahLobbyInterior(textures, getWatercolorMat) {
   const matBlack = getWatercolorMat('黑');
   const matChrome = getWatercolorMat('鍍鉻');
   const matGlass = getWatercolorMat('玻璃');
+  const matCurtain = getWatercolorMat('窗簾');
   const matBlush = new THREE.MeshLambertMaterial({ color: '#c48d88', side: THREE.DoubleSide });
   const matOrchid = getWatercolorMat('蘭花');
   const matLeaf = getWatercolorMat('葉');
@@ -327,10 +328,20 @@ export function buildMenorahLobbyInterior(textures, getWatercolorMat) {
   [9.52, 11.06, 11.98].forEach((fx) => {
     addBox(group, 0.06, 2.46, 0.10, matChrome, fx, F + 1.23, -30.35, null, false);
   });
-  // Clear glass window pane (left) + glass door pane (right) + chrome handle + nameplate
+  // Clear glass window pane (left) + tucked soft grey curtain + framed inward-swung right glass door
   addBox(group, 1.50, 2.36, 0.03, matGlass, 10.29, F + 1.23, -30.35, null, false);
-  addBox(group, 0.88, 2.36, 0.03, matGlass, 11.52, F + 1.23, -30.35, null, false);
-  addBox(group, 0.03, 0.38, 0.05, matChrome, 11.18, F + 1.12, -30.29, null, false);
+  addBox(group, 0.28, 2.34, 0.08, matCurtain, 9.70, F + 1.22, -30.44, null, false);
+  const pastorDoor = new THREE.Group();
+  pastorDoor.position.set(11.94, F, -30.35);
+  pastorDoor.rotation.y = -0.35; // swung cleanly inward (-Z) into 主任牧師辦公室
+  pastorDoor.name = 'pastorGlassDoor';
+  group.add(pastorDoor);
+  addBox(pastorDoor, 0.04, 2.36, 0.045, matChrome, -0.02, 1.22, 0, null, false);
+  addBox(pastorDoor, 0.04, 2.36, 0.045, matChrome, -0.82, 1.22, 0, null, false);
+  addBox(pastorDoor, 0.84, 0.05, 0.045, matChrome, -0.42, 0.05, 0, null, false);
+  addBox(pastorDoor, 0.84, 0.05, 0.045, matChrome, -0.42, 2.38, 0, null, false);
+  addBox(pastorDoor, 0.76, 2.28, 0.025, matGlass, -0.42, 1.22, 0, null, false);
+  addBox(pastorDoor, 0.03, 0.36, 0.05, matChrome, -0.74, 1.10, 0.045, null, false);
   const pastorSign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.18), matSignPastor);
   pastorSign.position.set(11.48, 2.62, -30.26);
   group.add(pastorSign);
@@ -376,15 +387,52 @@ export function buildMenorahLobbyInterior(textures, getWatercolorMat) {
   });
 
   // ===========================================================================
-  // 6. TOP-RIGHT (PROJECTING FORWARD): `傳道人辦公室` (x = 12.05..17.24, z = -28.65..-32.82)
-  //    Stepped 1.70m forward! Glass door on LEFT, `MERRY CHRISTMAS` glass wall, AC on RIGHT!
+  // 6. TOP-RIGHT (PROJECTING FORWARD): `傳道人辦公室` (x = 12.05..17.24, z = -28.65..-32.60)
+  //    L-shaped corner glass entrance matching user's sketch (`media_1798605296346_115bffdc.jpg`):
+  //    - West projecting side wall (`x = 12.05, z = -28.65..-30.35`): fixed glass south + side glass door north
+  //    - Front south wall (`z = -28.65`): door-free panoramic `MERRY CHRISTMAS` glass wall + TV kiosk + AC
   // ===========================================================================
-  // Stepped return wall (`x = 12.05`, `z = -28.65 .. -30.35`) connecting Pastor's & Ministers' offices!
-  addBox(group, 0.14, WALL_H, 1.74, matWall, 12.05, WALL_CY, -29.52, solidMeshes, false);
-  // Interior divider back behind return wall (`x = 12.05, z = -30.35..-32.82`)
-  addBox(group, 0.14, WALL_H, 2.48, matWall, 12.05, WALL_CY, -31.58, solidMeshes, false);
+  // Corner structural pillar at (`x = 12.05, z = -28.65`) + plaster header above side glass wall
+  addBox(group, 0.14, WALL_H, 0.14, matWall, 12.05, WALL_CY, -28.65, solidMeshes, false);
+  addBox(group, 0.14, CEIL_TOP - 2.66, 1.74, matWall, 12.05, 2.66 + (CEIL_TOP - 2.66) * 0.5, -29.52, null, false);
+  // Chrome rails & mullions along west side wall (`x = 12.05, z = -28.65..-30.35`)
+  addBox(group, 0.10, 0.08, 1.70, matChrome, 12.05, F + 0.04, -29.50, solidMeshes, false);
+  addBox(group, 0.10, 0.08, 1.70, matChrome, 12.05, F + 2.44, -29.50, null, false);
+  [-28.72, -29.44, -30.30].forEach((fz) => {
+    addBox(group, 0.10, 2.46, 0.06, matChrome, 12.05, F + 1.23, fz, null, false);
+  });
+  // South fixed glass pane on west side wall (`z = -28.72..-29.44`)
+  addBox(group, 0.03, 2.36, 0.68, matGlass, 12.05, F + 1.23, -29.08, null, false);
+  // North side glass door leaf swung gently inward (+X) into `傳道人辦公室`!
+  const minDoor = new THREE.Group();
+  minDoor.position.set(12.05, F, -30.28);
+  minDoor.rotation.y = 0.40;
+  minDoor.name = 'ministersGlassDoor';
+  group.add(minDoor);
+  addBox(minDoor, 0.045, 2.36, 0.04, matChrome, 0, 1.22, 0.02, null, false);
+  addBox(minDoor, 0.045, 2.36, 0.04, matChrome, 0, 1.22, 0.78, null, false);
+  addBox(minDoor, 0.045, 0.05, 0.80, matChrome, 0, 0.05, 0.40, null, false);
+  addBox(minDoor, 0.045, 0.05, 0.80, matChrome, 0, 2.38, 0.40, null, false);
+  addBox(minDoor, 0.025, 2.28, 0.72, matGlass, 0, 1.22, 0.40, null, false);
+  addBox(minDoor, 0.05, 0.36, 0.03, matChrome, -0.045, 1.10, 0.70, null, false);
+  // Side door nameplate facing `-X` into the L-shaped recess
+  const minSign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.18), matSignMinisters);
+  minSign.position.set(11.96, 2.62, -29.86);
+  minSign.rotation.y = -Math.PI * 0.5;
+  group.add(minSign);
+  // Invisible collider on west glass wall + door
+  const minSideCol = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 2.46, 1.74),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  minSideCol.position.set(12.05, F + 1.23, -29.52);
+  group.add(minSideCol);
+  solidMeshes.push(minSideCol);
 
-  // Front wall header above glass partition (`z = -28.65, x = 12.05..15.85`)
+  // Interior divider back behind return wall (`x = 12.05, z = -30.35..-32.60`)
+  addBox(group, 0.14, WALL_H, 2.26, matWall, 12.05, WALL_CY, -31.48, solidMeshes, false);
+
+  // Front wall header above panoramic glass partition (`z = -28.65, x = 12.05..15.85`)
   addBox(group, 3.82, CEIL_TOP - 2.66, 0.14, matWall, 13.95, 2.66 + (CEIL_TOP - 2.66) * 0.5, -28.65, null, false);
   // Solid white right front segment (`x = 15.85 .. 17.24, z = -28.65`)
   addBox(group, 1.42, WALL_H, 0.14, matWall, 16.55, WALL_CY, -28.65, solidMeshes, false);
@@ -392,7 +440,7 @@ export function buildMenorahLobbyInterior(textures, getWatercolorMat) {
   addBox(group, 0.56, 1.88, 0.38, matWhite, 16.48, F + 0.94, -28.34, solidMeshes, true);
   addBox(group, 0.44, 0.38, 0.40, matBlack, 16.48, F + 1.56, -28.34, null, false);
 
-  // Panoramic `MERRY CHRISTMAS` glass wall + framed left-side office door (`傳道人辦公室`)
+  // Door-free panoramic `MERRY CHRISTMAS` glass wall (`傳道人辦公室`)
   const officeDecalMat = new THREE.MeshLambertMaterial({
     map: textures.officeDecal,
     transparent: true,
@@ -404,17 +452,12 @@ export function buildMenorahLobbyInterior(textures, getWatercolorMat) {
   glassWall.position.set(13.95, F + 1.22, -28.62);
   glassWall.name = 'officeGlassDecal';
   group.add(glassWall);
-  // Metallic frame rails, left-corner glass door framing & nameplate
+  // Symmetric metallic frame rails & vertical mullions (no door on front!)
   addBox(group, 3.82, 0.08, 0.12, matChrome, 13.95, F + 0.04, -28.65, solidMeshes, false);
   addBox(group, 3.82, 0.08, 0.12, matChrome, 13.95, F + 2.44, -28.65, null, false);
-  [12.12, 13.06, 15.80].forEach((fx) => {
+  [12.12, 13.95, 15.80].forEach((fx) => {
     addBox(group, 0.065, 2.46, 0.12, matChrome, fx, F + 1.23, -28.65, null, false);
   });
-  // Door handle on left-side glass door leaf (`x = 12.12..13.06`)
-  addBox(group, 0.03, 0.38, 0.05, matChrome, 12.92, F + 1.12, -28.58, null, false);
-  const minSign = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.18), matSignMinisters);
-  minSign.position.set(12.60, 2.66, -28.56);
-  group.add(minSign);
 
   // Invisible collider preventing accidental walk-through into glass office
   const officeCol = new THREE.Mesh(

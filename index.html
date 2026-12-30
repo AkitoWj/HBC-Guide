@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./favicon.svg" />
     <title>新竹浸信會 HBC · 淡水彩 3D 散步漫遊</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,8 +14,10 @@
     />
   </head>
   <body>
-    <canvas id="webgl-canvas"></canvas>
-    <div id="hud-root"></div>
+    <div id="app-stage">
+      <canvas id="webgl-canvas"></canvas>
+      <div id="hud-root"></div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

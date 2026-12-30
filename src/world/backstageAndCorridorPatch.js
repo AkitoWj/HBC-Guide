@@ -116,10 +116,11 @@ export function buildExpandedBackstageAndCorridor(textures, getWatercolorMat) {
   // Soft grey curtain tucked beside east window
   addBox(group, 0.12, 2.6, 0.55, matCurtain, 5.05, 1.75, -19.1, null, false);
 
-  // Back wall (z = -20.30) with wide 1.08m open doorway (x = 2.65..3.73, y = 0.22..2.38)
-  addBox(group, 1.22, ROOM_CEIL_Y, 0.14, matWall, 2.06, ROOM_CEIL_Y * 0.5, -20.30, solidMeshes, false);
-  addBox(group, 1.62, ROOM_CEIL_Y, 0.14, matWall, 4.54, ROOM_CEIL_Y * 0.5, -20.30, solidMeshes, false);
-  addBox(group, 1.12, ROOM_CEIL_Y - 2.38, 0.14, matWall, 3.19, 2.38 + (ROOM_CEIL_Y - 2.38) * 0.5, -20.30, solidMeshes, false);
+  // Flush full-height back wall (z = -20.30, thickness = 0.16m) shared cleanly between
+  // backstage room and stairwell foyer — zero horizontal seam or protruding ceiling edge!
+  addBox(group, 4.85, STAIR_CEIL_Y, 0.16, matWall, 0.225, STAIR_CEIL_Y * 0.5, -20.30, solidMeshes, false);
+  addBox(group, 1.62, STAIR_CEIL_Y, 0.16, matWall, 4.54, STAIR_CEIL_Y * 0.5, -20.30, solidMeshes, false);
+  addBox(group, 1.08, STAIR_CEIL_Y - 2.38, 0.16, matWall, 3.19, 2.38 + (STAIR_CEIL_Y - 2.38) * 0.5, -20.30, solidMeshes, false);
   // Dark wood door jambs & lintel
   addBox(group, 0.08, 2.18, 0.18, matWoodDark, 2.64, F + 1.09, -20.30, null, false);
   addBox(group, 0.08, 2.18, 0.18, matWoodDark, 3.74, F + 1.09, -20.30, null, false);
@@ -132,12 +133,12 @@ export function buildExpandedBackstageAndCorridor(textures, getWatercolorMat) {
   bsSign.rotation.y = Math.PI * 0.5 + 0.22;
   group.add(bsSign);
 
-  // Exact polygonal backstage ceiling (ZERO overhang into Sanctuary `講台圓龕`!)
+  // Exact polygonal backstage ceiling (ZERO overhang into `講台圓龕` OR stairwell face z=-20.22!)
   const ceilShape = new THREE.Shape();
   ceilShape.moveTo(2.94, 16.32);
   ceilShape.lineTo(5.22, 16.32);
-  ceilShape.lineTo(5.22, 20.32);
-  ceilShape.lineTo(1.48, 20.32);
+  ceilShape.lineTo(5.22, 20.21);
+  ceilShape.lineTo(1.48, 20.21);
   ceilShape.lineTo(1.48, 18.76);
   ceilShape.lineTo(2.78, 17.46);
   ceilShape.closePath();
@@ -191,10 +192,7 @@ export function buildExpandedBackstageAndCorridor(textures, getWatercolorMat) {
 
   // Back/South enclosing wall of stairwell foyer (z = -25.30, x = -2.15..+5.35)
   addBox(group, 7.6, STAIR_CEIL_Y, 0.18, matWall, 1.6, STAIR_CEIL_Y * 0.5, -25.32, solidMeshes, false);
-  // North wall behind staircase (z = -20.30, x = -2.15..+1.35)
-  addBox(group, 3.6, STAIR_CEIL_Y, 0.16, matWall, -0.4, STAIR_CEIL_Y * 0.5, -20.30, solidMeshes, false);
-  // Upper wall above backstage room closing stairwell cleanly
-  addBox(group, 4.0, STAIR_CEIL_Y - ROOM_CEIL_Y, 0.16, matWall, 3.3, ROOM_CEIL_Y + (STAIR_CEIL_Y - ROOM_CEIL_Y) * 0.5, -20.30, solidMeshes, false);
+  // (North wall at z = -20.30 is built as one seamless full-height assembly above!)
   // West stairwell wall (x = -2.15, north segment beside stairs down to z = -22.24)
   addBox(group, 0.16, STAIR_CEIL_Y, 2.02, matWall, -2.15, STAIR_CEIL_Y * 0.5, -21.26, solidMeshes, false);
   // West arm north & south white plaster walls framing corridor cleanly to side exit door (z = -22.24 .. -23.86)
